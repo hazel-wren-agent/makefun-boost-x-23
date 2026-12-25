@@ -119,7 +119,16 @@ function main(): void {
     return fail(`written file ${outputPath} does not match the validated posts`);
   }
 
+  const uniqueCount: number = new Set<string>(posts).size;
+  const bytesWritten: number = Buffer.byteLength(payload, "utf8");
   console.log(`Validated ${posts.length} post(s); wrote ${outputPath}`);
+  console.log(`Summary:`);
+  console.log(` - checked: ${posts.length} post URL(s)`);
+  console.log(` - format_ok: ${posts.length} post URL(s)`);
+  console.log(` - unique: ${uniqueCount} unique post URL(s)`);
+  console.log(` - read_back: matched ${writtenPosts.length} post URL(s)`);
+  console.log(` - output: ${outputPath}`);
+  console.log(` - bytes_written: ${bytesWritten}`);
   for (const post of posts) {
     console.log(` - ${post}`);
   }
