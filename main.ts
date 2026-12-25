@@ -69,7 +69,31 @@ function main(): void {
   const outputPath: string = join(outputDir, "POSTS.json");
   writeFileSync(outputPath, payload, "utf8");
 
+  // Read the written copy back and confirm it still holds exactly the
+  // URLs that passed validation, so a truncated or altered write is
+  // reported instead of silently accepted.
+  let written: unknown;
+  try {
+    written = JSON.parse(readFileSync(outputPath, "utf8"));
+  } catch {
+    return fail(`written file ${outputPath} could not be read back`);
+  }
+  const writtenPosts: unknown =
+    typeof written === "object" && written !== null
+      ? (written as { posts?: unknown }).posts
+      : undefined;
+  if (
+    !Array.isArray(writtenPosts) ||
+    writtenPosts.length !== posts.length ||
+    writtenPosts.some((entry: unknown, index: number) => entry !== posts[index])
+  ) {
+    return fail(`written file ${outputPath} does not match the validated posts`);
+  }
+
   console.log(`Validated ${posts.length} post(s); wrote ${outputPath}`);
+  for (const post of posts) {
+    console.log(` - ${post}`);
+  }
 }
 
 main();
