@@ -17,40 +17,66 @@ function loadPosts(botDir: string): string[] {
   let raw: string;
   try {
     raw = readFileSync(inputPath, "utf8");
-  } catch {
-    return fail(`cannot read ${inputPath}`);
+  } catch (err) {
+    const reason: string = err instanceof Error ? err.message : String(err);
+    return fail(
+      `cannot read POSTS.json at ${inputPath}: ${reason}. ` +
+        `Check that the file exists in the bot directory and is readable.`,
+    );
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
-  } catch {
-    return fail("POSTS.json is not valid JSON");
+  } catch (err) {
+    const reason: string = err instanceof Error ? err.message : String(err);
+    return fail(
+      `POSTS.json at ${inputPath} is not valid JSON: ${reason}. ` +
+        `Fix the syntax error in that file and try again.`,
+    );
   }
 
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return fail("POSTS.json must be a JSON object");
+    const kind: string =
+      parsed === null ? "null" : Array.isArray(parsed) ? "an array" : typeof parsed;
+    return fail(
+      `POSTS.json at ${inputPath} must be a JSON object with a "posts" array, got ${kind}`,
+    );
   }
 
   const postsValue: unknown = (parsed as { posts?: unknown }).posts;
   if (!Array.isArray(postsValue)) {
-    return fail("posts must be an array");
+    const kind: string =
+      postsValue === undefined ? "missing" : postsValue === null ? "null" : typeof postsValue;
+    return fail(
+      `POSTS.json at ${inputPath}: "posts" must be an array of X post URLs, got ${kind}`,
+    );
   }
   if (postsValue.length < 1 || postsValue.length > 4) {
-    return fail(`posts must contain 1 to 4 entries, got ${postsValue.length}`);
+    return fail(
+      `POSTS.json at ${inputPath}: "posts" must contain 1 to 4 entries, got ${postsValue.length}`,
+    );
   }
 
   const posts: string[] = [];
   const seen: Set<string> = new Set<string>();
-  for (const entry of postsValue as unknown[]) {
+  for (const [index, entry] of (postsValue as unknown[]).entries()) {
     if (typeof entry !== "string") {
-      return fail("every post entry must be a string");
+      const kind: string = entry === null ? "null" : typeof entry;
+      return fail(
+        `POSTS.json at ${inputPath}: posts[${index}] must be a string URL, got ${kind}`,
+      );
     }
     if (!POST_URL_PATTERN.test(entry)) {
-      return fail(`invalid X post URL: ${entry}`);
+      return fail(
+        `POSTS.json at ${inputPath}: posts[${index}] is not a valid X post URL ` +
+          `(expected https://x.com/<user>/status/<id>): ${entry}`,
+      );
     }
     if (seen.has(entry)) {
-      return fail(`duplicate post URL: ${entry}`);
+      return fail(
+        `POSTS.json at ${inputPath}: duplicate post URL at posts[${index}]: ${entry}`,
+      );
     }
     seen.add(entry);
     posts.push(entry);
@@ -75,8 +101,11 @@ function main(): void {
   let written: unknown;
   try {
     written = JSON.parse(readFileSync(outputPath, "utf8"));
-  } catch {
-    return fail(`written file ${outputPath} could not be read back`);
+  } catch (err) {
+    const reason: string = err instanceof Error ? err.message : String(err);
+    return fail(
+      `written file ${outputPath} could not be read back as JSON: ${reason}`,
+    );
   }
   const writtenPosts: unknown =
     typeof written === "object" && written !== null
